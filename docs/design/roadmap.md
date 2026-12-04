@@ -1,6 +1,6 @@
 # CLDK roadmap
 
-**Pass:** 2026-08-07
+**Pass:** 2026-08-07 (amended 2026-12-04: `codeanalyzer-csharp` contract gaps, candidates 16–24)
 **Planned with:** Rahul Krishna
 **Status:** current  (supersede by editing, not by adding a second roadmap)
 
@@ -167,6 +167,50 @@ The SDK's version is candidate 13's decision, not a foregone conclusion: a v2 mo
 layer added *alongside* the per-language models, with the old surface delegating, is a
 minor; replacing them is a major. "Strong backwards compatibility" points at the former,
 but the cost is carrying two model layers until the deprecation window closes.
+
+## Amendment 2026-12-04 — `codeanalyzer-csharp` contract gaps
+
+Found by `codeanalyzer-csharp/scripts/eval_e2e.sh` (construct probes plus a source oracle over
+five real apps and a live Neo4j load). Evidence per item:
+`codeanalyzer-csharp/docs/design/e2e-eval-gaps.md`. C# is candidate 11's dotnet entry; these
+are the contract decisions it still has open. The JSON↔Neo4j projection is already 1:1 (the
+parity property candidate 3 asks for); the gaps are in what the analysis captures, and in a
+projection that predates Group A.
+
+| # | Feature | Moves schema v2? | Collision group | Blocked by |
+| - | ------- | ---------------- | --------------- | ---------- |
+| 16 | **C# type identity v3**: namespace-qualified type keys, nested `types{}` map (`codeanalyzer-csharp` spec `v2-csharp-type-identity-containment.md`, approved, not implemented) | yes — C# ids, `identity_version` 3 | D | — |
+| 17 | **C# overload-safe signatures**: `ref`/`out`/`in` in `signatureOf`, parameterised indexer keys | yes — C# `signatureOf` (candidate 4's per-language pin) | D | — |
+| 18 | **C# partial types across files**: one type node with `parts` instead of one per file | yes — C# type ids and containment | D | — |
+| 19 | **C# synthesized callables**: primary constructors, field/property initializers, event `#add`/`#remove` | yes — C# member keys | D | — |
+| 20 | **C# canonical type-name spelling**: `receiver_type` (and every type-valued field) in the `signatureOf` spelling, not keyword aliases | yes — field values | D | — |
+| 21 | `@external` ids carry the declaring type | yes — `@external` is language-neutral (Go emits it too) | A | A |
+| 22 | Lambdas and local functions as nested callables (closure ownership and ids) | yes — Go already projects callable→closure as `GO_DECLARES` | A | A |
+| 23 | C# Neo4j projection conformance: prefixed labels, node properties, id constraints, body nodes, `CS_EXTENDS`/`CS_IMPLEMENTS`, generated `schema.neo4j.json`, full depth at `-a 1` | yes — projection vocabulary | A | A |
+| 24 | C# declaration detail fields: enum members, type parameters and constraints, parameter defaults and attributes, `using static`/`global using` flags | yes — additive, but field names shared with siblings | — | sibling field-name sweep |
+
+**Group D — C# identity v3**: candidates 16–20. All mint C#-only id or type-name segments, so
+they are settled in one design session and ship as one `identity_version` 3 migration rather
+than v3 then v4 (two regenerate-from-source cycles). Candidate 17 is candidate 4's C#
+`signatureOf` pin, decided within Group A's frame but with no cross-language vocabulary.
+
+**Candidates 21–23 join Group A.** Each coins or reuses vocabulary shared across analyzers.
+Settling them C#-only would be the coined-twice mistake; C# waits for Group A's spec and becomes
+conformant once.
+
+Release train: Group D rides `codeanalyzer-csharp` 0.2.0, the pending release the
+type-identity spec already targets (no SDK consumer yet, since `python-sdk` has no C# model).
+Candidate 23 rides whichever C# release follows Group A's spec. The graph is rebuilt from
+source at that point anyway.
+
+Not now (C#): user-defined operator and conversion uses as call sites (unblocked, low value,
+Java precedent available), Bolt live push (CLI convenience; the `cypher-shell` load works), and
+inter-service edges (the deferred microservice initiative below). Local, non-contract C# items
+(netstandard reference resolution, linked global-usings, eval-harness `-j` check) are
+`maintaining-cldk` work and are not on this roadmap.
+
+Starting now (C#): **Group D**, design session in `codeanalyzer-csharp`, reopening the
+type-identity spec. It is the only C# candidate with a parent issue.
 
 ## Not now
 
